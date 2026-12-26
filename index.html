@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>SUNBREAK</title>
+<meta name="description" content="Recover five power cores before the sun goes down. An isometric action game in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23190f0b'/><path d='M4 21a12 12 0 0 1 24 0z' fill='%23ff8a3c'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="obj"><strong id="goal"></strong><span id="count"></span></div>
+  <div id="boss"><span>Colossus</span><div class="bar" id="bossBar"></div></div>
+  <div id="marks"></div>
+  <div id="toast"></div>
+  <div id="vitals">
+    <div class="skill" id="boost"><kbd>Space</kbd>Boost</div>
+    <div id="bars"><div class="bar" id="shield"></div><div class="bar" id="hull"></div><b id="hullN"></b></div>
+    <div class="skill" id="miss"><kbd>Q</kbd>Missiles</div>
+  </div>
+  <button id="tBoost">Boost</button><button id="tMiss">Missiles</button>
+  <div id="cross"><i></i></div>
+</div>
+<section id="menu"><h1>SUNBREAK</h1><p>Your ship is out of power and the sun is going down. Five cores are out in the crater.</p><button id="play" class="main">Start</button>
+  <dl><dt>WASD</dt><dd>Drive</dd><dt>Mouse</dt><dd>Aim and fire</dd><dt>Space</dt><dd>Boost through danger</dd><dt>Q or right click</dt><dd>Missiles</dd><dt>Esc</dt><dd>Pause</dd></dl></section>
+<section id="pause"><h2>Paused</h2><button id="resume" class="main">Resume</button><button id="quality"></button><button id="sound">Sound: On</button><button id="restart">Restart</button></section>
+<section id="upgrade"><h2>Core delivered</h2><p>Choose one upgrade</p><div id="cards"></div></section>
+<section id="end"><h2 id="endTitle"></h2><p id="endText"></p><div id="stats"></div><p id="best"></p><button id="again" class="main">Play again</button></section>
+<div id="load"><p id="loadText">Loading</p><div class="bar" id="loadBar"></div></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
