@@ -6,8 +6,8 @@
 <title>SUNBREAK</title>
 <meta name="description" content="Recover five power cores before the sun goes down. An isometric action game in your browser.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23190f0b'/><path d='M4 21a12 12 0 0 1 24 0z' fill='%23ff8a3c'/></svg>">
-<link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+<link rel="stylesheet" href="style.css?v=3">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","./src/util.js":"./src/util.js?v=3","./src/textures.js":"./src/textures.js?v=3","./src/world.js":"./src/world.js?v=3","./src/models.js":"./src/models.js?v=3","./src/fx.js":"./src/fx.js?v=3","./src/audio.js":"./src/audio.js?v=3","./src/ui.js":"./src/ui.js?v=3","./src/enemies.js":"./src/enemies.js?v=3","./src/game.js":"./src/game.js?v=3","./src/post.js":"./src/post.js?v=3"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -24,12 +24,12 @@
   <button id="tBoost">Boost</button><button id="tMiss">Missiles</button>
   <div id="cross"><i></i></div>
 </div>
-<section id="menu"><h1>SUNBREAK</h1><p>Your ship is out of power and the sun is going down. Five cores are out in the crater.</p><button id="play" class="main">Start</button>
+<section id="menu"><h1>SUNBREAK</h1><p>Your ship is out of power and the sun is going down. Five cores are out in the crater.</p><button id="play" class="main">Start</button><button id="soundTest">Test sound</button><p id="soundInfo" role="status"></p>
   <dl><dt>WASD</dt><dd>Drive</dd><dt>Mouse</dt><dd>Aim and fire</dd><dt>Space</dt><dd>Boost through danger</dd><dt>Q or right click</dt><dd>Missiles</dd><dt>Esc</dt><dd>Pause</dd></dl></section>
 <section id="pause"><h2>Paused</h2><button id="resume" class="main">Resume</button><button id="quality"></button><button id="sound">Sound: On</button><button id="restart">Restart</button></section>
 <section id="upgrade"><h2>Core delivered</h2><p>Choose one upgrade</p><div id="cards"></div></section>
 <section id="end"><h2 id="endTitle"></h2><p id="endText"></p><div id="stats"></div><p id="best"></p><button id="again" class="main">Play again</button></section>
 <div id="load"><p id="loadText">Loading</p><div class="bar" id="loadBar"></div></div>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=3"></script>
 </body>
 </html>

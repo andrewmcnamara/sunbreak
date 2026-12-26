@@ -1,5 +1,12 @@
 import { clamp } from './util.js';
 
+/** A silent looping media element. While it plays, iPhones treat the page as media and ignore the silent switch. */
+function silentLoop() {
+  const n = 8000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), str = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+  const a = document.createElement('audio'); a.src = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })); a.loop = true; a.setAttribute('playsinline', ''); return a;
+}
+
 /** All sound is synthesised; there are no audio files. */
 export class Audio {
   constructor() { this.on = true; this.ctx = null; this.level = 0; this.last = {}; }
@@ -10,7 +17,7 @@ export class Audio {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC(), sr = c.sampleRate; this.wake();
     this.master = c.createGain(); this.master.gain.value = this.on ? 1.8 : 0;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; this.master.connect(comp).connect(c.destination);
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; this.comp = comp; this.master.connect(comp).connect(c.destination);
     this.noise = c.createBuffer(1, sr * 2, sr); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, sr * 2.6, sr); for (let k = 0; k < 2; k++) { const a = ir.getChannelData(k); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length) ** 3.2; }
     this.verb = c.createConvolver(); this.verb.buffer = ir; const vg = c.createGain(); vg.gain.value = .34; this.verb.connect(vg).connect(this.master);
@@ -21,8 +28,25 @@ export class Audio {
     this.eg = c.createGain(); this.eg.gain.value = 0; this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.ef.frequency.value = 300; this.eo = [1, 1.503, .5].map((m, i) => { const o = c.createOscillator(); o.type = i ? 'sawtooth' : 'square'; o.frequency.value = 40 * m; o.connect(this.ef); o.start(); return [o, m]; }); this.ef.connect(this.eg).connect(this.master);
     this.next = c.currentTime + .1; this.step = 0;
   }
-  /** Safari starts audio suspended, and suspends it again after calls or app switches. */
-  wake() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
+  /** Call from a tap. Safari starts audio suspended, suspends it after calls, and can report "running" while stuck. */
+  wake() {
+    const c = this.ctx; if (!c) return;
+    this.media ||= silentLoop(); this.media.play().catch(() => {});
+    if (c.state !== 'running') c.resume().catch(() => {});
+    const now = performance.now(), m = this.mark;
+    if (m && c.state === 'running' && now - m.at > 1000 && c.currentTime === m.t) { this.mark = null; this.ctx = null; c.close().catch(() => {}); this.start(); return; }
+    if (!m || now - m.at > 1000) this.mark = { at: now, t: c.currentTime };
+  }
+  /** One beep straight to the speaker, then one through the game mix. Resolves to a status line. */
+  async test() {
+    this.start(); const c = this.ctx; if (!c) return 'This browser has no Web Audio.';
+    const beep = (f, out, at) => { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.4, t + .02); g.gain.setValueAtTime(.4, t + .35); g.gain.linearRampToValueAtTime(0, t + .4); o.connect(g).connect(out); o.start(t); o.stop(t + .45); };
+    const an = c.createAnalyser(), d = new Uint8Array(an.fftSize), t0 = c.currentTime; let peak = 0; this.comp.connect(an);
+    beep(660, c.destination, .1); beep(990, this.master, .8);
+    for (let i = 0; i < 28; i++) { await new Promise(r => setTimeout(r, 50)); an.getByteTimeDomainData(d); for (const v of d) peak = Math.max(peak, Math.abs(v - 128)); }
+    this.comp.disconnect(an);
+    return `${c.state}, clock ${c.currentTime > t0 ? 'moving' : 'stuck'}, level ${peak}, ${c.sampleRate} Hz, session ${navigator.audioSession?.type ?? 'none'}, media ${this.media?.paused ? 'paused' : 'playing'}`;
+  }
   loop() { const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true; s.start(); return s; }
   toggle() { this.on = !this.on; if (this.ctx) this.master.gain.setTargetAtTime(this.on ? 1.8 : 0, this.ctx.currentTime, .05); return this.on; }
   env(v, a, d, wet = .3, out) { const g = this.ctx.createGain(), t = this.ctx.currentTime; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(out || this.master); if (wet) { const s = this.ctx.createGain(); s.gain.value = wet; g.connect(s).connect(this.verb); } return g; }

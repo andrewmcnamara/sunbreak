@@ -31,6 +31,8 @@ async function boot() {
 
   for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => audio.wake(), { capture: true, passive: true });
 
+  $('soundTest').onclick = async () => { $('soundInfo').textContent = 'You should hear two beeps.'; const r = await audio.test(); $('soundInfo').textContent = `You should have heard two beeps. (${r})`; };
+
   // --- input
   const keys = {}, I = game.input, mouse = { x: 0, y: 0, l: false, r: false }, ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2(), touch = { l: null, r: null, boost: false, missile: false };
   const begin = () => { audio.start(); audio.play('ui'); ui.show(null); ui.hud(true); game.start(); };
