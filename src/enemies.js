@@ -4,7 +4,7 @@ import { heightAt, normalAt, SITES, RADIUS } from './world.js';
 import { skitterParts, makeWasp, makeSentinel, makeColossus } from './models.js';
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Zv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion();
-const WHITE = new THREE.Color(1, 1, 1), FLASH = new THREE.Color(9, 7, 5);
+const WHITE = new THREE.Color(1, 1, 1), FLASH = new THREE.Color(9, 7, 5), BOMB = new THREE.Color(7, 3, .6);
 
 /** Matrix that lays a +x model from a to b, `len` units long at scale 1. */
 function bone(a, b, len, out, thick = 1) {
@@ -20,7 +20,7 @@ function knee(hip, foot, a, b, out) {
   return out.copy(hip).addScaledVector(v1, p).addScaledVector(v2, h);
 }
 
-const CAP = 28, LEGS = 6;
+const CAP = 84, LEGS = 6;
 export class Enemies {
   constructor(game) {
     this.g = game; this.list = []; this.M = game.M;
@@ -44,9 +44,9 @@ export class Enemies {
   count(t) { let n = 0; for (const e of this.list) if (e.type === t) n++; return n; }
   get threats() { return this.count('skitter') + this.count('wasp'); }
 
-  spawnSkitter(x, z, elite = false) {
+  spawnSkitter(x, z, elite = false, bomb = false) {
     if (this.count('skitter') >= CAP) return;
-    const e = { type: 'skitter', x, z, y: heightAt(x, z), r: elite ? 1.5 : 1, s: elite ? 1.5 : rand(.85, 1.05), hp: (elite ? 150 : 44) * this.g.tough, a: rand(TAU), vx: 0, vz: 0, up: -2.2, cd: rand(.4, 1.2), leap: 0, flash: 0, n: new THREE.Vector3(0, 1, 0), feet: [], sp: rand(8, 11.5), side: rand(-1, 1) };
+    const e = { type: 'skitter', bomb, x, z, y: heightAt(x, z), r: elite ? 1.5 : 1, s: elite ? 1.5 : rand(.85, 1.05), hp: (elite ? 420 : bomb ? 30 : 34) * this.g.tough, a: rand(TAU), vx: 0, vz: 0, up: -2.2, cd: rand(.4, 1.2), leap: 0, flash: 0, n: new THREE.Vector3(0, 1, 0), feet: [], sp: elite ? 8.5 : rand(8.5, 13), side: rand(-1, 1) };
     for (let i = 0; i < LEGS; i++) { const s = i % 2 ? 1 : -1, f = [.95, 0, -.95][i >> 1]; e.feet.push({ lx: f * 1.35, lz: s * 1.55, hx: f * .5, hz: s * .4, p: new THREE.Vector3(x, e.y - 1, z), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1 }); }
     this.list.push(e); this.g.fx.dust(x, e.y, z, 0, 0, 12, 1.7, .5);
   }
@@ -56,7 +56,7 @@ export class Enemies {
   }
   spawnBoss(x, z) {
     const b = this.bossModel; b.root.visible = true;
-    const e = { type: 'boss', x, z, y: heightAt(x, z), r: 3.4, hp: 7600, max: 7600, root: b.root, a: Math.atan2(-z, -x), up: -9, cd: 4, mode: 'rise', t: 0, flash: 0, feet: [], ph: 0, spd: 0 };
+    const e = { type: 'boss', x, z, y: heightAt(x, z), r: 3.4, hp: 26000, max: 26000, root: b.root, a: Math.atan2(-z, -x), up: -9, cd: 4, mode: 'rise', t: 0, flash: 0, feet: [], ph: 0, spd: 0 };
     b.legs.forEach((l, i) => { const p = new THREE.Vector3(); this.bossHome(e, l, p); e.feet.push({ p, from: p.clone(), to: p.clone(), t: 1, i }); });
     this.list.push(e); this.g.audio.play('roar'); this.g.fx.shake = 1.2;
     for (let i = 0; i < 40; i++) { const a = rand(TAU), r = rand(6); this.g.fx.dust(x + Math.cos(a) * r, heightAt(x, z), z + Math.sin(a) * r, Math.cos(a) * 5, Math.sin(a) * 5, 1, 4, .5); }
@@ -64,22 +64,22 @@ export class Enemies {
   }
   bossHome(e, l, out) { const c = Math.cos(e.a), s = Math.sin(e.a), x = l.x * 2.2, z = l.s * 6; out.set(e.x + c * x - s * z, 0, e.z + s * x + c * z); out.y = heightAt(out.x, out.z); return out; }
 
-  damage(e, d, x, y, z) {
+  damage(e, d, x, y, z, quiet = false) {
     if (e.dead || (e.type === 'boss' && e.mode === 'rise')) return;
     e.hp -= d; e.flash = 1; if (e.type === 'sentinel') e.awake = Math.max(e.awake, .01);
-    this.g.fx.sparks(x, y, z, 4, 9); this.g.audio.play('hit', 1, this.g.pan(x, z)); this.g.hitMark();
+    if (!quiet) { this.g.fx.sparks(x, y, z, 3, 9); this.g.audio.play('hit', 1, this.g.pan(x, z)); this.g.hitMark(); }
     if (e.hp <= 0) this.kill(e);
   }
   kill(e) {
-    const g = this.g; e.dead = true; g.kills++;
-    const y = e.y + (e.type === 'boss' ? 6 : 1), k = { skitter: e.s > 1.2 ? 1.3 : .8, wasp: 1, sentinel: 2, boss: 4 }[e.type];
-    g.fx.explosion(e.x, y, e.z, k); g.fx.wreck(e.x, y, e.z, k * 1.2); g.ui.hit(true); g.audio.play('boom', Math.min(1.6, .6 + k * .3), g.pan(e.x, e.z)); g.audio.play('kill', 1, g.pan(e.x, e.z)); g.post.shock(v3.set(e.x, y, e.z), k, g.camera);
+    const g = this.g; e.dead = true; g.kills++; const small = e.type === 'skitter' && e.s < 1.2;
+    const y = e.y + (e.type === 'boss' ? 6 : 1), k = { skitter: small ? .5 : 2, wasp: 1, sentinel: 2, boss: 4 }[e.type];
+    g.fx.explosion(e.x, y, e.z, k); g.fx.wreck(e.x, y, e.z, k * 1.2); g.ui.hit(true); g.audio.play('boom', Math.min(1.6, .6 + k * .3), g.pan(e.x, e.z)); g.audio.play('kill', 1, g.pan(e.x, e.z)); if (e.bomb) g.arms.rings.push({ hit: .13, x: e.x, z: e.z, r: 5.5, d: 150, bomb: true }); if (!small) g.post.shock(v3.set(e.x, y, e.z), k, g.camera); g.killed(e);
     if (e.root) e.root.visible = false;
-    if (Math.random() < .16 || e.type === 'sentinel') g.dropRepair(e.x, e.z);
+    if (Math.random() < .012 || !small && e.type !== 'boss' && e.type !== 'wasp') g.dropRepair(e.x, e.z);
     if (e.type === 'boss') { this.beam.visible = false; g.slow = 2.2; g.cinema(2.8, e.x, 4, e.z, 46); for (let i = 0; i < 9; i++) setTimeout(() => { if (g.state !== 'menu') { const q = rand(TAU), r = rand(6); g.fx.explosion(e.x + Math.cos(q) * r, e.y + rand(1, 7), e.z + Math.sin(q) * r, rand(1, 2.2)); g.audio.play('boom', 1.2); } }, 180 * i); g.bossDead(); }
   }
   update(dt) {
-    const g = this.g, P = g.p, ni = { s: 0, l: 0 };
+    const g = this.g, P = g.p, ni = { s: 0, l: 0 }; this.leaping = this.list.filter(e => e.leap > 0).length;
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].dead) this.list.splice(i, 1);
     for (const e of this.list) { e.flash = Math.max(0, e.flash - dt * 9); this[e.type](e, dt, P, ni); }
     for (const m of [...this.sb, this.su, this.sl]) { m.count = m === this.su || m === this.sl ? ni.l : ni.s; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -93,12 +93,12 @@ export class Enemies {
     if (e.up < 0) e.up = Math.min(0, e.up + dt * 3.4);
     else if (e.leap > 0) {
       e.leap -= dt;
-      if (e.leap < .42 && !e.hit && d < e.r + 1.7) { e.hit = true; g.hurt(e.s > 1.2 ? 18 : 9, e.x, e.z); }
+      if (e.leap < .42 && !e.hit && d < e.r + 1.7) { e.hit = true; g.hurt((e.s > 1.2 ? 18 : 9) + g.delivered * 2, e.x, e.z); }
       if (e.leap <= 0) { e.cd = rand(.7, 1.5); g.fx.dust(e.x, e.y, e.z, 0, 0, 3, 1); }
     } else {
       e.cd -= dt; e.a += angDiff(e.a, want + e.side * .5 * smooth(5, 16, d)) * Math.min(1, dt * 5);
       const sp = e.sp * (d < 3.4 ? .15 : 1); e.vx = damp(e.vx, Math.cos(e.a) * sp, 5, dt); e.vz = damp(e.vz, Math.sin(e.a) * sp, 5, dt);
-      if (d < 6.2 && e.cd < 0 && g.playing) { e.leap = .62; e.hit = false; e.vx = dx / d * 15; e.vz = dz / d * 15; e.a = want; }
+      if (d < 7 && e.cd < 0 && g.playing && this.leaping < 8) { this.leaping++; const lx = dx + P.vx * .4, lz = dz + P.vz * .4, ll = Math.hypot(lx, lz) || 1, lv = clamp(ll / .5, 9, 24); e.leap = .62; e.hit = false; e.vx = lx / ll * lv; e.vz = lz / ll * lv; e.a = Math.atan2(lz, lx); }
     }
     if (e.up === 0) this.move(e, dt, e.r);
     const jump = e.leap > 0 ? Math.sin((1 - e.leap / .62) * Math.PI) * 1.7 : 0, sc = e.s;
@@ -106,7 +106,7 @@ export class Enemies {
     const c = Math.cos(e.a), s = Math.sin(e.a), by = e.y + .78 * sc + e.up + jump + Math.sin(g.time * 9 + e.side * 9) * .05;
     X.set(c, 0, s); Zv.copy(X).cross(e.n).normalize(); X.copy(e.n).cross(Zv); 
     m4.makeBasis(X.multiplyScalar(sc), Y.copy(e.n).multiplyScalar(sc), Zv.multiplyScalar(sc)).setPosition(e.x, by, e.z);
-    const col = e.flash > 0 ? FLASH : WHITE;
+    const col = e.flash > 0 ? FLASH : e.bomb ? BOMB : WHITE; if (e.bomb) g.fx.glow.put(e.x, by + .3, e.z, 2.6 + Math.sin(g.time * 12) * .5, 4, 1.5, .1, .8);
     for (const m of this.sb) { m.setMatrixAt(ni.s, m4); m.setColorAt(ni.s, col); } ni.s++;
     const hip = this.h1 ||= new THREE.Vector3(), kn = this.h2 ||= new THREE.Vector3(), home = this.h3 ||= new THREE.Vector3(), bm = this.h4 ||= new THREE.Matrix4();
     e.feet.forEach((f, i) => {

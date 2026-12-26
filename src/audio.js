@@ -112,6 +112,13 @@ export class Audio {
       case 'stomp': this.hit('boom', .6 * k, .7, pan, .3); this.hit('metal', .25 * k, .35, pan, .4); break;
       case 'pick': [62, 69, 74, 81].forEach((f, i) => this.tone('triangle', hz(f), hz(f), .5, .16, .7, i * .06)); break;
       case 'deliver': [62, 69, 74, 77, 81, 86].forEach((f, i) => this.tone('triangle', hz(f), hz(f), 1, .16, .9, i * .07)); this.hit('crash', .3); break;
+      case 'scrap': { const f = hz(74 + [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 24, 24, 24, 24][Math.min(14, k | 0)]); this.tone('triangle', f, f, .1, .09, .25); break; }
+      case 'level': [62, 66, 69, 74, 78, 81].forEach((f, i) => this.tone('square', hz(f), hz(f), .3, .06, .6, i * .045)); this.hit('crash', .3); this.hit('kick', .8, .9); break;
+      case 'surge': this.hit('braam', .7, 1.5, 0, .5); this.tone('sawtooth', 180, 1500, .5, .12, .5); this.hit('crash', .5); break;
+      case 'zap': this.hiss(7000, 1800, .16, .2, .3, 'bandpass', 3); this.tone('sawtooth', 1900 * r, 130, .13, .08, .3); break;
+      case 'lance': this.hit('boom', .9, .85, pan, .5); this.tone('sawtooth', 2200, 90, .5, .13, .6); break;
+      case 'nova': this.hit('kick', .9, .6, 0, .4); this.hiss(200, 5000, .35, .22, .4, 'bandpass', 1); break;
+      case 'crush': this.hit('metal', .3, .6 * r, 0, .1); this.hit('kick', .55, 1.1 * r); break;
       case 'ui': this.tone('triangle', 620, 930, .09, .12, .3); break;
       case 'roar': this.hit('braam', 1, .92, 0, .8); this.hit('boom', .7, .6, 0, .5); break;
       case 'low': this.tone('square', 520, 520, .08, .07, .2); this.tone('square', 520, 520, .08, .07, .2, .16); break;

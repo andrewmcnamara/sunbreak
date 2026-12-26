@@ -57,7 +57,8 @@ export class Post {
         gl_FragColor=vec4(s/w,c.b,1.); }`);
     this.compMat = quadMat({ t: u(this.scene.texture), tA: u(null), tDepth: u(depth), invVP: u(new THREE.Matrix4()), cam: u(new THREE.Vector3()), sunDir: u(new THREE.Vector3()), sunCol: u(new THREE.Color()), fogCol: u(new THREE.Color()), focus: u(new THREE.Vector3()), dust: u(1) },
       `varying vec2 vUv; ${WORLD} uniform sampler2D t,tA; uniform vec3 cam,sunDir,sunCol,fogCol,focus; uniform float dust;
-      void main(){ vec3 c=max(texture2D(t,vUv).rgb,0.); vec2 a=texture2D(tA,vUv).rg; float d=texture2D(tDepth,vUv).r;
+      void main(){ vec3 c=max(texture2D(t,vUv).rgb,0.); float pk=max(c.r,max(c.g,c.b)); c*=pk>1.5?(1.5+3.*(1.-exp(-(pk-1.5)/3.)))/pk:1.; // roll off, so stacked explosions keep their colour
+         vec2 a=texture2D(tA,vUv).rg; float d=texture2D(tDepth,vUv).r;
         vec3 p=worldAt(vUv,d), v=normalize(p-cam); float lum=dot(c,vec3(.3,.6,.1));
         float ao=mix(pow(a.r,1.5),1.,smoothstep(1.2,4.,lum));
         c*=mix(vec3(.2,.14,.16),vec3(1.),ao);

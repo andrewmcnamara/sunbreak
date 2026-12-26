@@ -6,12 +6,13 @@
 <title>SUNBREAK</title>
 <meta name="description" content="Recover five power cores before the sun goes down. An isometric action game in your browser.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23190f0b'/><path d='M4 21a12 12 0 0 1 24 0z' fill='%23ff8a3c'/></svg>">
-<link rel="stylesheet" href="style.css?v=4">
-<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","./src/util.js":"./src/util.js?v=4","./src/textures.js":"./src/textures.js?v=4","./src/world.js":"./src/world.js?v=4","./src/models.js":"./src/models.js?v=4","./src/fx.js":"./src/fx.js?v=4","./src/audio.js":"./src/audio.js?v=4","./src/ui.js":"./src/ui.js?v=4","./src/enemies.js":"./src/enemies.js?v=4","./src/game.js":"./src/game.js?v=4","./src/post.js":"./src/post.js?v=4"}}</script>
+<link rel="stylesheet" href="style.css?v=5">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","./src/util.js":"./src/util.js?v=5","./src/textures.js":"./src/textures.js?v=5","./src/world.js":"./src/world.js?v=5","./src/models.js":"./src/models.js?v=5","./src/fx.js":"./src/fx.js?v=5","./src/audio.js":"./src/audio.js?v=5","./src/ui.js":"./src/ui.js?v=5","./src/enemies.js":"./src/enemies.js?v=5","./src/game.js":"./src/game.js?v=5","./src/weapons.js":"./src/weapons.js?v=5","./src/post.js":"./src/post.js?v=5"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="hud">
+  <div class="bar" id="xp"></div><div id="tally"><b id="score"></b><span id="lvl"></span></div><div id="combo"></div><div id="call"></div><div id="stick"><i></i></div>
   <div id="obj"><strong id="goal"></strong><span id="count"></span></div>
   <div id="boss"><span>Colossus</span><div class="bar" id="bossBar"></div></div>
   <div id="marks"></div>
@@ -19,18 +20,17 @@
   <div id="vitals">
     <div class="skill" id="boost"><kbd>Space</kbd>Boost</div>
     <div id="bars"><div class="bar" id="shield"></div><div class="bar" id="hull"></div><b id="hullN"></b></div>
-    <div class="skill" id="miss"><kbd>Q</kbd>Missiles</div>
   </div>
-  <button id="tPause">Pause</button><button id="tBoost">Boost</button><button id="tMiss">Missiles</button>
+  <button id="tPause">Pause</button><button id="tBoost">Boost</button>
   <div id="cross"><i></i></div>
 </div>
 <div id="cinebars"></div><div id="title"></div>
-<section id="menu"><h1>SUNBREAK</h1><p>Your ship is out of power and the sun is going down. Five cores are out in the crater.</p><button id="play" class="main">Start</button><button id="soundTest">Test sound</button><p id="soundInfo" role="status"></p>
-  <dl><dt>WASD</dt><dd>Drive</dd><dt>Mouse</dt><dd>Aim and fire</dd><dt>Space</dt><dd>Boost through danger</dd><dt>Q or right click</dt><dd>Missiles</dd><dt>Esc</dt><dd>Pause</dd></dl></section>
+<section id="menu"><h1>SUNBREAK</h1><p>Crush the swarm, grab five power cores and get off this planet before the sun is gone.</p><button id="play" class="main">Start</button><button id="soundTest">Test sound</button><p id="soundInfo" role="status"></p>
+  <dl><dt>Drive</dt><dd>One thumb anywhere, or WASD</dd><dt>Boost</dt><dd>Boost button or second finger, or Space</dd><dt>Guns</dt><dd>They aim and fire by themselves</dd></dl></section>
 <section id="pause"><h2>Paused</h2><button id="resume" class="main">Resume</button><button id="quality"></button><button id="sound">Sound: On</button><button id="restart">Restart</button></section>
-<section id="upgrade"><h2>Core delivered</h2><p>Choose one upgrade</p><div id="cards"></div></section>
+<section id="upgrade"><h2 id="upTitle"></h2><p id="upText"></p><div id="cards"></div></section>
 <section id="end"><h2 id="endTitle"></h2><p id="endText"></p><div id="stats"></div><p id="best"></p><button id="again" class="main">Play again</button></section>
 <div id="load"><p id="loadText">Loading</p><div class="bar" id="loadBar"></div></div>
-<script type="module" src="src/main.js?v=4"></script>
+<script type="module" src="src/main.js?v=5"></script>
 </body>
 </html>

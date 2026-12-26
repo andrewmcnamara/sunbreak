@@ -3,7 +3,7 @@ import { rand, TAU, box } from './util.js';
 import { heightAt } from './world.js';
 import { puffTexture } from './textures.js';
 
-const MAX = 1400;
+const MAX = 2400;
 const VS = `attribute vec4 iPos,iCol,iVel; varying vec2 vUv; varying vec4 vC; varying float vR;
   void main(){ vUv=uv; vC=iCol; vR=iVel.w; vec4 mv=viewMatrix*vec4(iPos.xyz,1.); vec3 sv=(viewMatrix*vec4(iVel.xyz,0.)).xyz; float l=length(sv.xy); vec2 q=position.xy*iPos.w;
     if(l>.001){ vec2 d=sv.xy/l; q=d*(position.x*(iPos.w+l))+vec2(-d.y,d.x)*position.y*iPos.w; } else { float c=cos(vR),s=sin(vR); q=mat2(c,s,-s,c)*q; }
@@ -37,7 +37,7 @@ class Batch {
     }
   }
   flush() { this.g.instanceCount = this.n; for (const a of this.at) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
-  add(o) { if (this.list.length < MAX - 200) this.list.push(Object.assign({ t: 0, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, drag: 0, grav: 0, s0: 1, s1: 1, r: 1, g: 1, b: 1, a: 1, fall: 1, st: 0, rot: 0, spin: 0, bounce: false }, o)); }
+  add(o) { if (this.list.length < 900) this.list.push(Object.assign({ t: 0, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, drag: 0, grav: 0, s0: 1, s1: 1, r: 1, g: 1, b: 1, a: 1, fall: 1, st: 0, rot: 0, spin: 0, bounce: false }, o)); }
 }
 
 export class FX {
@@ -121,14 +121,16 @@ export class FX {
   dust(x, y, z, vx, vz, n = 1, s = 1, a = .3) { for (let i = 0; i < n; i++) this.smoke.add({ x: x + rand(-.3, .3), y: y + .1, z: z + rand(-.3, .3), vx: vx + rand(-1, 1), vy: rand(.4, 1.6), vz: vz + rand(-1, 1), drag: 1.7, grav: -.1, s0: .5 * s, s1: rand(2, 3.8) * s, life: rand(.8, 1.9), r: .62, g: .4, b: .26, a, fall: 1.4, rot: rand(TAU), spin: rand(-.6, .6) }); }
   sparks(x, y, z, n, sp = 12, c = [6, 2.6, .7], dx = 0, dz = 0) { for (let i = 0; i < n; i++) { const a = rand(TAU), v = rand(.2, 1) * sp; this.glow.add({ x, y, z, vx: Math.cos(a) * v + dx, vy: rand(.1, 1) * sp * .7, vz: Math.sin(a) * v + dz, drag: 1.2, grav: 20, s0: .13, s1: .05, r: c[0], g: c[1], b: c[2], life: rand(.25, .75), st: .045, bounce: true }); } }
   explosion(x, y, z, k = 1) {
-    this.glow.add({ x, y, z, s0: 3 * k, s1: 9 * k, r: 7, g: 3, b: 1, life: .16 });
-    for (let i = 0; i < 9 * k; i++) { const a = rand(TAU), v = rand(1, 6) * k; this.glow.add({ x, y, z, vx: Math.cos(a) * v, vy: rand(1, 6) * k, vz: Math.sin(a) * v, drag: 3, s0: 1.2 * k, s1: 2.9 * k, r: 3.4, g: 1, b: .2, life: rand(.2, .5), a: .8 }); }
+    // `busy` rises with many blasts at once and thins out the fire, so the rover stays visible
+    this.busy = (this.busy || 0) + k; const calm = 1 / (1 + this.busy * .35);
+    this.glow.add({ x, y, z, s0: 3 * k, s1: 8 * k, r: 6 * calm, g: 2.4 * calm, b: .7 * calm, life: .16 });
+    for (let i = 0; i < 9 * k * calm; i++) { const a = rand(TAU), v = rand(1, 6) * k; this.glow.add({ x, y, z, vx: Math.cos(a) * v, vy: rand(1, 6) * k, vz: Math.sin(a) * v, drag: 3, s0: 1.2 * k, s1: 2.9 * k, r: 3.4, g: 1, b: .2, life: rand(.2, .5), a: .8 }); }
     for (let i = 0; i < 9 * k; i++) { const a = rand(TAU), v = rand(1, 6) * k; this.smoke.add({ x, y, z, vx: Math.cos(a) * v, vy: rand(1, 5) * k, vz: Math.sin(a) * v, drag: 1.9, grav: -.7, s0: 1 * k, s1: rand(3, 5) * k, r: .1, g: .085, b: .08, life: rand(1, 2.4), a: .62, fall: 1.3, rot: rand(TAU), spin: rand(-.7, .7) }); }
     this.sparks(x, y, z, 16 * k | 0, 15 * Math.sqrt(k)); this.dust(x, heightAt(x, z), z, 0, 0, 6 * k | 0, 1.6 * k, .4);
-    this.scorch(x, z, 2.1 * k); this.light(x, y + 1.5, z, 0xff8a3a, 420 * k, 7, 34); this.shake = Math.min(1.4, this.shake + .24 * k);
+    this.scorch(x, z, 2.1 * k); this.light(x, y + 1.5, z, 0xff8a3a, 420 * k * calm * (k < .7 ? .4 : 1), 7, 34); this.shake = Math.min(1.4, this.shake + (k < .7 ? .05 : .24 * k));
   }
   begin(dt, time) {
-    this.tu.time.value = time; this.smoke.step(dt); this.glow.step(dt); this.stepBits(dt);
+    this.busy = (this.busy || 0) * Math.exp(-2.5 * dt); this.tu.time.value = time; this.smoke.step(dt); this.glow.step(dt); this.stepBits(dt);
     for (const l of this.lights) { l.userData.p *= Math.exp(-l.userData.d * dt); if (l.userData.p < .5) l.userData.p = 0; l.intensity = l.userData.p; }
     for (const m of this.sc) m.material.uniforms.heat.value *= Math.exp(-1.4 * dt);
     for (const m of this.mk) if (m.visible) { m.userData.t += dt; m.material.uniforms.k.value = m.userData.t / m.userData.life; if (m.userData.t > m.userData.life) m.visible = false; }
