@@ -29,6 +29,8 @@ async function boot() {
   $('quality').onclick = () => { if (auto) { auto = false; quality(2); } else if (q > 0) quality(q - 1); else { auto = true; quality(1); } try { localStorage.sunbreakQ = auto ? 'auto' : q; } catch { /* storage may be blocked */ } };
   addEventListener('resize', resize);
 
+  for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => audio.wake(), { capture: true, passive: true });
+
   // --- input
   const keys = {}, I = game.input, mouse = { x: 0, y: 0, l: false, r: false }, ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2(), touch = { l: null, r: null, boost: false, missile: false };
   const begin = () => { audio.start(); audio.play('ui'); ui.show(null); ui.hud(true); game.start(); };

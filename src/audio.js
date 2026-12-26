@@ -4,10 +4,12 @@ import { clamp } from './util.js';
 export class Audio {
   constructor() { this.on = true; this.ctx = null; this.level = 0; this.last = {}; }
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    if (this.ctx) { this.wake(); return; }
+    // iPhone: play like media, so the silent switch does not mute the game
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    const c = this.ctx = new AC(), sr = c.sampleRate;
-    this.master = c.createGain(); this.master.gain.value = this.on ? .8 : 0;
+    const c = this.ctx = new AC(), sr = c.sampleRate; this.wake();
+    this.master = c.createGain(); this.master.gain.value = this.on ? 1.8 : 0;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; this.master.connect(comp).connect(c.destination);
     this.noise = c.createBuffer(1, sr * 2, sr); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const ir = c.createBuffer(2, sr * 2.6, sr); for (let k = 0; k < 2; k++) { const a = ir.getChannelData(k); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length) ** 3.2; }
@@ -19,8 +21,10 @@ export class Audio {
     this.eg = c.createGain(); this.eg.gain.value = 0; this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.ef.frequency.value = 300; this.eo = [1, 1.503, .5].map((m, i) => { const o = c.createOscillator(); o.type = i ? 'sawtooth' : 'square'; o.frequency.value = 40 * m; o.connect(this.ef); o.start(); return [o, m]; }); this.ef.connect(this.eg).connect(this.master);
     this.next = c.currentTime + .1; this.step = 0;
   }
+  /** Safari starts audio suspended, and suspends it again after calls or app switches. */
+  wake() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
   loop() { const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.loop = true; s.start(); return s; }
-  toggle() { this.on = !this.on; if (this.ctx) this.master.gain.setTargetAtTime(this.on ? .8 : 0, this.ctx.currentTime, .05); return this.on; }
+  toggle() { this.on = !this.on; if (this.ctx) this.master.gain.setTargetAtTime(this.on ? 1.8 : 0, this.ctx.currentTime, .05); return this.on; }
   env(v, a, d, wet = .3, out) { const g = this.ctx.createGain(), t = this.ctx.currentTime; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(out || this.master); if (wet) { const s = this.ctx.createGain(); s.gain.value = wet; g.connect(s).connect(this.verb); } return g; }
   tone(type, f0, f1, dur, v, wet, delay = 0) { if (!this.ctx) return; if (delay) { setTimeout(() => this.tone(type, f0, f1, dur, v, wet), delay * 1000); return; } const o = this.ctx.createOscillator(), t = this.ctx.currentTime; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur); o.connect(this.env(v, .004, dur, wet)); o.start(); o.stop(t + dur + .1); }
   hiss(f0, f1, dur, v, wet, type = 'lowpass', q = .7) { if (!this.ctx) return; const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), t = this.ctx.currentTime; s.buffer = this.noise; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur); s.connect(f).connect(this.env(v, .003, dur, wet)); s.start(0, Math.random()); s.stop(t + dur + .1); }
