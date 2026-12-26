@@ -17,7 +17,7 @@ async function boot() {
   const step = async (t, p) => { $('loadText').textContent = t; $('loadBar').style.setProperty('--v', p); await wait(); };
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(25, 1, 4, 260);
   await step('Painting materials', .15); const M = makeMaterials();
-  await step('Raising the crater', .45); const sky = new Sky(scene, renderer), post = new Post(renderer), audio = new Audio(), fx = new FX(scene, sky), ui = new UI(camera);
+  await step('Raising the crater', .45); const sky = new Sky(scene, renderer), post = new Post(renderer), audio = new Audio(), fx = new FX(scene, sky, M), ui = new UI(camera);
   const game = new Game({ scene, camera, M, fx, sky, audio, post, ui });
   await step('Setting the sun', .85);
 
@@ -37,7 +37,7 @@ async function boot() {
   const keys = {}, I = game.input, mouse = { x: 0, y: 0, l: false, r: false }, ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), ndc = new THREE.Vector2(), touch = { l: null, r: null, boost: false, missile: false };
   const begin = () => { audio.start(); audio.play('ui'); ui.show(null); ui.hud(true); game.start(); };
   const pause = on => { if (on && game.state === 'play') { game.state = 'paused'; ui.show('pause'); } else if (!on && game.state === 'paused') { game.state = 'play'; ui.show(null); } };
-  $('play').onclick = begin; $('again').onclick = begin; $('restart').onclick = begin; $('resume').onclick = () => pause(false); $('sound').onclick = () => { $('sound').textContent = `Sound: ${audio.toggle() ? 'On' : 'Off'}`; };
+  $('tPause').onclick = () => pause(true); $('play').onclick = begin; $('again').onclick = begin; $('restart').onclick = begin; $('resume').onclick = () => pause(false); $('sound').onclick = () => { $('sound').textContent = `Sound: ${audio.toggle() ? 'On' : 'Off'}`; };
   addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && game.playing) e.preventDefault(); if (e.code === 'Escape' || e.code === 'KeyP') pause(game.state === 'play'); if (e.code === 'KeyM') $('sound').click(); if (/^Digit[123]$/.test(e.code) && ui.pick) ui.pick(+e.code[5] - 1); });
   addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; pause(true); });
   canvas.addEventListener('mousedown', e => { if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = true; }); addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; }); addEventListener('contextmenu', e => e.preventDefault());

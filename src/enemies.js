@@ -67,16 +67,16 @@ export class Enemies {
   damage(e, d, x, y, z) {
     if (e.dead || (e.type === 'boss' && e.mode === 'rise')) return;
     e.hp -= d; e.flash = 1; if (e.type === 'sentinel') e.awake = Math.max(e.awake, .01);
-    this.g.fx.sparks(x, y, z, 4, 9); this.g.audio.play('hit'); this.g.hitMark();
+    this.g.fx.sparks(x, y, z, 4, 9); this.g.audio.play('hit', 1, this.g.pan(x, z)); this.g.hitMark();
     if (e.hp <= 0) this.kill(e);
   }
   kill(e) {
     const g = this.g; e.dead = true; g.kills++;
     const y = e.y + (e.type === 'boss' ? 6 : 1), k = { skitter: e.s > 1.2 ? 1.3 : .8, wasp: 1, sentinel: 2, boss: 4 }[e.type];
-    g.fx.explosion(e.x, y, e.z, k); g.audio.play('boom', Math.min(1.6, .6 + k * .3)); g.post.shock(v3.set(e.x, y, e.z), k, g.camera);
+    g.fx.explosion(e.x, y, e.z, k); g.fx.wreck(e.x, y, e.z, k * 1.2); g.ui.hit(true); g.audio.play('boom', Math.min(1.6, .6 + k * .3), g.pan(e.x, e.z)); g.audio.play('kill', 1, g.pan(e.x, e.z)); g.post.shock(v3.set(e.x, y, e.z), k, g.camera);
     if (e.root) e.root.visible = false;
     if (Math.random() < .16 || e.type === 'sentinel') g.dropRepair(e.x, e.z);
-    if (e.type === 'boss') { this.beam.visible = false; g.slow = 1.6; for (let i = 0; i < 9; i++) setTimeout(() => { if (g.state !== 'menu') { const q = rand(TAU), r = rand(6); g.fx.explosion(e.x + Math.cos(q) * r, e.y + rand(1, 7), e.z + Math.sin(q) * r, rand(1, 2.2)); g.audio.play('boom', 1.2); } }, 180 * i); g.bossDead(); }
+    if (e.type === 'boss') { this.beam.visible = false; g.slow = 2.2; g.cinema(2.8, e.x, 4, e.z, 46); for (let i = 0; i < 9; i++) setTimeout(() => { if (g.state !== 'menu') { const q = rand(TAU), r = rand(6); g.fx.explosion(e.x + Math.cos(q) * r, e.y + rand(1, 7), e.z + Math.sin(q) * r, rand(1, 2.2)); g.audio.play('boom', 1.2); } }, 180 * i); g.bossDead(); }
   }
   update(dt) {
     const g = this.g, P = g.p, ni = { s: 0, l: 0 };
@@ -122,7 +122,7 @@ export class Enemies {
     const g = this.g, dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 1, k = clamp((d - 14) / 6, -1, 1), nx = dx / d, nz = dz / d;
     e.vx = damp(e.vx, (nx * k * 10 - nz * e.orb * 6), 2, dt); e.vz = damp(e.vz, (nz * k * 10 + nx * e.orb * 6), 2, dt); this.move(e, dt, e.r);
     e.y = damp(e.y, heightAt(e.x, e.z) + 3.1 + Math.sin(g.time * 2.4 + e.ph) * .4, 2.2, dt); e.a += angDiff(e.a, Math.atan2(dz, dx)) * Math.min(1, dt * 5);
-    e.cd -= dt; if (e.cd < 0 && d < 26 && g.playing) { if (e.burst <= 0) e.burst = 3; e.burst--; e.cd = e.burst > 0 ? .17 : rand(1.8, 3); const a = Math.atan2(dz + P.vz * d / 34, dx + P.vx * d / 34) + rand(-.05, .05); g.shoot(e.x + nx, e.y - .4, e.z + nz, a, 27, 8, false, { s: .42 }); g.audio.play('plasma'); }
+    e.cd -= dt; if (e.cd < 0 && d < 26 && g.playing) { if (e.burst <= 0) e.burst = 3; e.burst--; e.cd = e.burst > 0 ? .17 : rand(1.8, 3); const a = Math.atan2(dz + P.vz * d / 34, dx + P.vx * d / 34) + rand(-.05, .05); g.shoot(e.x + nx, e.y - .4, e.z + nz, a, 27, 8, false, { s: .42 }); g.audio.play('plasma', 1, g.pan(e.x, e.z)); }
     e.root.position.set(e.x, e.y, e.z); e.root.rotation.set(0, -e.a, 0); e.root.rotateX(e.orb * .28); e.root.rotateZ(-.12); e.ring.rotation.y += dt * 22; e.root.scale.setScalar(1 + e.flash * .12);
     if (Math.random() < dt * 9) g.fx.dust(e.x, heightAt(e.x, e.z), e.z, 0, 0, 1, .7, .14);
   }
@@ -138,7 +138,7 @@ export class Enemies {
         if (!e.burst && e.cd < 0 && d < 36) { e.burst = 4; e.cd = .95; g.audio.play('charge', .9); }
         else if (e.burst) {
           if (e.burst === 4) { const q = 1 - e.cd / .95; g.fx.glow.put(mx, my, mz, .6 + q * 1.8, 5 * q, .8 * q, .2, 1); for (let i = 1; i < 26; i++) g.fx.glow.put(mx + c * i * 1.2, lerp(my, heightAt(e.x + c * 30, e.z + s * 30) + 1.2, i / 26), mz + s * i * 1.2, .16, 3, .4, .1, q, c * .8, 0, s * .8); }
-          if (e.cd < 0) { e.burst--; e.cd = .16; g.shoot(mx, my, mz, e.a, 44, 17, false, { s: .75 }); g.audio.play('shot'); g.fx.light(mx, my, mz, 0xff4a20, 160); if (!e.burst) e.cd = rand(1.8, 2.8); }
+          if (e.cd < 0) { e.burst--; e.cd = .16; g.shoot(mx, my, mz, e.a, 44, 17, false, { s: .75 }); g.audio.play('shot', 1, g.pan(e.x, e.z)); g.fx.light(mx, my, mz, 0xff4a20, 160); if (!e.burst) e.cd = rand(1.8, 2.8); }
         }
       }
     }

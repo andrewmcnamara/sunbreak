@@ -32,18 +32,22 @@ export class Game {
     this.input = { x: 0, z: 0, fire: false, boost: false, missile: false, aim: new THREE.Vector3(10, 0, 0) };
     this.focus = new THREE.Vector3(); this.camPos = new THREE.Vector3(); this.time = 0; this.reset(); this.state = 'menu';
   }
+  /** Left/right sound position of a world point. */
+  pan(x, z) { return clamp((x - this.p.x - z + this.p.z) / 40, -1, 1); }
+  /** Widescreen shot of a world point. You cannot be hurt while it plays. */
+  cinema(t, x, y, z, dist) { this.cine = { t, x, y, z, dist }; this.p.inv = Math.max(this.p.inv, t + 1); this.ui.cine(true); }
   get tough() { return 1 + this.delivered * .14; }
   get playing() { return this.state === 'play'; }
   reset() {
     this.p = { x: 8.5, z: 8.5, y: 0, vx: 0, vz: 0, a: .78, ta: .78, spd: 0, hull: 120, maxHull: 120, shield: 80, maxShield: 80, delay: 3.4, since: 9, rate: 8, dmg: 12, spread: 0, pierce: 0, rack: 6, boostCd: 2.6, boost: 0, bcd: 0, mcd: 0, cd: 0, side: 1, inv: 0, nano: 0, ram: 0, r: 1.6, n: new THREE.Vector3(0, 1, 0) };
-    this.taken = {}; this.kills = 0; this.delivered = 0; this.carry = -1; this.clock = 0; this.sunT = 0; this.phase = 'cores'; this.spawnT = 7; this.slow = 0; this.queue = []; this.engine = 0; this.lift = 0; this.combat = 0; this.hurtFx = 0; this.lowT = 0;
-    this.shots.length = this.missiles.length = 0; this.fx.clear(); this.foes.reset();
+    this.taken = {}; this.kills = 0; this.delivered = 0; this.carry = -1; this.clock = 0; this.sunT = 0; this.phase = 'cores'; this.spawnT = 7; this.slow = 0; this.queue = []; this.engine = 0; this.lift = 0; this.hurtFx = 0; this.lowT = 0;
+    this.cine = null; this.ui.cine(false); this.shots.length = this.missiles.length = 0; this.fx.clear(); this.foes.reset();
     this.lander.root.position.y = 1.6; this.rover.root.visible = true; this.rover.wheels.forEach(w => { w.tx = undefined; w.yy = undefined; });
     this.cores.forEach((c, i) => { c.at = 'site'; c.lock = 0; c.m.visible = c.b.visible = true; c.b.position.set(SITES[i].x, heightAt(SITES[i].x, SITES[i].z), SITES[i].z); this.world.siteGlow[i].color.set(0xff2a12).multiplyScalar(6); });
     this.lander.sockets.forEach(m => m.color.setRGB(.02, .03, .04)); this.repairs.forEach(r => { r.b.visible = false; });
     this.focus.set(this.p.x, heightAt(this.p.x, this.p.z), this.p.z);
   }
-  start() { this.reset(); this.state = 'play'; this.ui.toast('Recover the five power cores', 'Follow the blue markers. Bring each core back to the ship.'); }
+  start() { const C = this.camera; this.from = { p: C.position.clone(), f: this.focus.clone(), fov: C.fov }; this.fly = this.state === 'menu' ? 1 : 0; this.reset(); this.state = 'play'; this.p.inv = 2.5; this.ui.toast('Recover the five power cores', 'Follow the blue markers. Bring each core back to the ship.'); }
 
   collide(e, r) {
     for (const c of this.world.colliders) { const dx = e.x - c.x, dz = e.z - c.z, m = c.r + r * .8; if (Math.abs(dx) > m || Math.abs(dz) > m) continue; const d = Math.hypot(dx, dz); if (d < m && d > .001) { const nx = dx / d, nz = dz / d; e.x = c.x + nx * m; e.z = c.z + nz * m; const v = e.vx * nx + e.vz * nz; if (v < 0) { e.vx -= nx * v; e.vz -= nz * v; } } }
@@ -58,7 +62,7 @@ export class Game {
     if (p.hull <= 0) this.die();
   }
   die() {
-    const p = this.p; p.hull = 0; this.state = 'dead'; this.slow = 1.2; this.rover.root.visible = false; this.fx.explosion(p.x, p.y + 1, p.z, 2.4); this.audio.play('boom', 1.5); this.post.shock(V.set(p.x, p.y, p.z), 3, this.camera);
+    const p = this.p; p.hull = 0; this.state = 'dead'; this.slow = 1.2; this.rover.root.visible = false; this.fx.explosion(p.x, p.y + 1, p.z, 2.4); this.audio.play('boom', 1.5); this.post.shock(V.set(p.x, p.y, p.z), 3, this.camera); this.fx.wreck(p.x, p.y + 1, p.z, 3); this.audio.play('lose');
     if (this.carry >= 0) { const c = this.cores[this.carry]; c.m.visible = false; }
     setTimeout(() => this.ui.end(false, this), 1900);
   }
@@ -79,7 +83,7 @@ export class Game {
     const p = this.p; p.hull = Math.min(p.maxHull, p.hull + 40); p.shield = p.maxShield; this.audio.play('deliver'); this.fx.light(p.x, 4, p.z, 0x4fdcff, 500, 3, 40);
     const got = this.taken, pool = UPGRADES.filter(u => (got[u.id] || 0) < u.max).sort(() => Math.random() - .5).slice(0, 3);
     this.state = 'upgrade'; this.ui.upgrades(pool, u => { u.fn(p); got[u.id] = (got[u.id] || 0) + 1; this.audio.play('pick'); this.state = 'play'; p.inv = 1;
-      if (this.delivered === 5) { this.phase = 'boss'; this.engine = .15; this.ui.toast('Something huge is waking up', 'Destroy the Colossus before it reaches the ship.'); const a = rand(TAU); this.foes.spawnBoss(Math.cos(a) * 46, Math.sin(a) * 46); }
+      if (this.delivered === 5) { this.phase = 'boss'; this.engine = .15; const a = rand(TAU); const bx = Math.cos(a) * 46, bz = Math.sin(a) * 46; this.foes.spawnBoss(bx, bz); this.cinema(3.6, bx, 5, bz, 50); this.ui.title('Colossus'); }
       else this.ui.toast(`${5 - this.delivered} ${this.delivered === 4 ? 'core' : 'cores'} left`, 'The ship repaired some of your hull.'); });
   }
   salvo() {
@@ -87,7 +91,7 @@ export class Game {
     for (let i = 0; i < p.rack; i++) this.missiles.push({ x: p.x, y: p.y + 1.9, z: p.z, vx: Math.cos(p.a + Math.PI + (i - p.rack / 2) * .35) * 9, vy: 15 + rand(4), vz: Math.sin(p.a + Math.PI + (i - p.rack / 2) * .35) * 9, wait: i * .06, t: 0, e: t[i % Math.min(t.length, 5)] });
   }
   player(dt) {
-    const p = this.p, I = this.input, R = this.rover, len = Math.hypot(I.x, I.z), on = this.playing;
+    const p = this.p, I = this.input, R = this.rover, len = Math.hypot(I.x, I.z), on = this.playing && !this.cine;
     const mx = on ? I.x / Math.max(1, len) : 0, mz = on ? I.z / Math.max(1, len) : 0, mag = Math.min(1, len) * (on ? 1 : 0), max = (this.carry >= 0 ? 13 : 15.5);
     p.bcd -= dt; p.mcd -= dt; p.cd -= dt; p.inv -= dt; p.boost -= dt; p.since += dt;
     if (on && I.boost && p.bcd <= 0 && mag > .1) { p.boost = .42; p.inv = .42; p.bcd = p.boostCd; p.a += angDiff(p.a, Math.atan2(mz, mx)) * .85; this.audio.play('boost'); this.fx.shake += .2; this.fx.dust(p.x, p.y, p.z, -mx * 6, -mz * 6, 12, 1.4, .4); }
@@ -110,7 +114,7 @@ export class Game {
     if (on && I.fire && p.cd <= 0) {
       p.cd = 1 / p.rate; p.side *= -1; p.kick = 1; V.set(1.6, .3, p.side * .3).applyMatrix4(R.turret.matrixWorld);
       for (const q of p.spread ? [0, -.13, .13] : [0]) this.shoot(V.x, V.y, V.z, p.ta + q + rand(-.012, .012), 78, q ? p.dmg * .55 : p.dmg, true, { pierce: p.pierce });
-      this.fx.glow.add({ x: V.x, y: V.y, z: V.z, vx: Math.cos(p.ta), vz: Math.sin(p.ta), s0: 1, s1: 1.7, r: 9, g: 4.6, b: 1.4, life: .055, st: .9 }); this.fx.light(V.x, V.y, V.z, 0xffa050, 130, 24, 18); this.audio.play('shot'); this.fx.shake = Math.max(this.fx.shake, .07);
+      this.fx.glow.add({ x: V.x, y: V.y, z: V.z, vx: Math.cos(p.ta), vz: Math.sin(p.ta), s0: 1, s1: 1.7, r: 9, g: 4.6, b: 1.4, life: .055, st: .9 }); this.fx.light(V.x, V.y, V.z, 0xffa050, 130, 24, 18); this.audio.play('shot'); this.fx.shake = Math.max(this.fx.shake, .1); this.fx.casing(p.x, p.y + 2, p.z, p.ta + p.side * 1.7);
     }
     if (on && I.missile && p.mcd <= 0) this.salvo();
     if (p.since > p.delay) p.shield = Math.min(p.maxShield, p.shield + 24 * dt); p.hull = Math.min(p.maxHull, p.hull + p.nano * dt);
@@ -162,7 +166,7 @@ export class Game {
     if (this.engine > 0) this.exhaust(this.engine, dt);
   }
   exhaust(k, dt) { const y = this.lander.root.position.y; for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + Math.PI / 4, x = Math.cos(a) * 1.1, z = Math.sin(a) * 1.1; this.fx.glow.put(x, y + 1 - k * .8, z, .9 + k * .8, 3 * k, 5 * k, 9 * k, 1, 0, -k * 3.6, 0); } if (Math.random() < dt * 50 * k && y < 26) { const a = rand(TAU); this.fx.dust(Math.cos(a) * 3, 1.7, Math.sin(a) * 3, Math.cos(a) * 13 * k, Math.sin(a) * 13 * k, 2, 1 + k * 1.6, .4 * k); } }
-  launch() { this.state = 'launch'; this.lift = 0; this.rover.root.visible = false; this.audio.play('boom', 1.6); this.ui.hud(false); setTimeout(() => { this.state = 'win'; this.ui.end(true, this); }, 7600); }
+  launch() { this.state = 'launch'; this.lift = 0; this.rover.root.visible = false; this.audio.play('boom', 1.6); this.audio.play('win'); this.ui.hud(false); this.ui.cine(true); setTimeout(() => { this.state = 'win'; this.ui.end(true, this); }, 7600); }
   bot() { // plays the game by itself, used for testing
     const p = this.p, I = this.input, F = this.foes.list.filter(e => !e.dead && (e.type !== 'sentinel' || e.awake)), n = F.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     let tx = 0, tz = 0; if (this.carry < 0 && this.phase === 'cores') { const i = this.cores.findIndex(c => c.at === 'site'); const a = this.time * 1.1; tx = SITES[i].x + Math.cos(a) * 5.5; tz = SITES[i].z + Math.sin(a) * 5.5; } else if (this.phase === 'boss') { const b = F.find(e => e.type === 'boss'), a = this.time * .5; tx = b.x + Math.cos(a) * 17; tz = b.z + Math.sin(a) * 17; }
@@ -179,9 +183,12 @@ export class Game {
       const goal = this.state === 'menu' ? .5 : this.phase === 'cores' ? Math.min(.8, this.delivered * .14 + this.clock / 600 * .25) : 1; this.sunT = this.state === 'menu' || !this.clock ? (this.state === 'menu' ? goal : 0) : damp(this.sunT, goal, .16, dt);
       if (Math.random() < dt * 5) { const a = rand(TAU), r = rand(8, 40), x = this.focus.x + Math.cos(a) * r, z = this.focus.z + Math.sin(a) * r; this.fx.smoke.add({ x, y: heightAt(x, z) + rand(.3, 1.5), z, vx: 4, vz: 1.4, s0: 3, s1: 10, r: .6, g: .4, b: .27, a: .075, life: 4.5, rot: rand(TAU), spin: .1 }); }
       this.hurtFx = Math.max(0, this.hurtFx - dt * 2.3);
-      const heat = clamp(this.foes.threats * .11 + (this.phase === 'boss' ? .8 : 0) + (this.carry >= 0 ? .3 : 0), 0, 1); this.combat = damp(this.combat, this.state === 'play' ? .1 + heat : .1, .8, dt);
     }
-    this.view(real); this.audio.update(Math.hypot(this.p.vx, this.p.vz), this.p.boost > 0 ? 1 : 0, this.playing, this.combat); this.ui.update(this);
+    if (this.cine && live && (this.cine.t -= real) <= 0) { this.cine = null; this.ui.cine(false); }
+    // score: combat holds for a few seconds after the last threat
+    this.heat = this.foes.threats > 1 || this.carry >= 0 || this.cores.some(c => c.at === 'site' && c.lock > 0 && c.lock < 1 && Math.hypot(c.m.position.x - this.p.x, c.m.position.z - this.p.z) < 12) ? 5 : Math.max(0, (this.heat || 0) - real);
+    const quiet = this.state === 'dead' || this.state === 'launch' || this.state === 'win', score = quiet ? 4 : this.state === 'menu' ? 0 : this.phase === 'boss' ? 3 : this.phase === 'board' ? 2 : this.heat > 0 ? 2 : 1;
+    this.view(real); this.audio.update(Math.hypot(this.p.vx, this.p.vz), this.p.boost > 0 ? 1 : 0, this.playing, score, !live); this.ui.update(this);
   }
   view(dt) {
     const p = this.p, C = this.camera; let dist = this.phase === 'boss' ? 66 : 55, fov = 25;
@@ -189,8 +196,10 @@ export class Game {
     if (this.state === 'menu') { const a = .95 + Math.sin(this.time * .07) * .35; this.focus.set(3.5, 3.4, 3.5); C.position.set(this.focus.x + Math.cos(a) * 23, 6.4, this.focus.z + Math.sin(a) * 23); fov = 34; C.lookAt(this.focus); this.camPos.copy(C.position); }
     else {
       if (this.state === 'launch' || this.state === 'win') V.set(0, Math.min(34, this.lander.root.position.y * .85 + 2), 0); else { const ax = clamp((this.input.aim.x - p.x) * .2, -5, 5), az = clamp((this.input.aim.z - p.z) * .2, -5, 5); V.set(p.x + p.vx * .22 + ax, heightAt(p.x, p.z) + 1, p.z + p.vz * .22 + az); const b = this.phase === 'boss' && this.foes.list.find(e => e.type === 'boss'); if (b) { V.x += clamp((b.x - p.x) * .35, -9, 9); V.z += clamp((b.z - p.z) * .35, -9, 9); } }
+      const q = this.cine; if (q) { V.set(q.x, heightAt(q.x, q.z) + q.y, q.z); dist = q.dist; }
       this.focus.x = damp(this.focus.x, V.x, 4.2, dt); this.focus.y = damp(this.focus.y, V.y, 2.4, dt); this.focus.z = damp(this.focus.z, V.z, 4.2, dt); this.dist = damp(this.dist || dist, dist, 1.4, dt);
-      const s = this.fx.shake ** 1.6 * .8, t = performance.now() * .03; C.position.copy(this.focus).addScaledVector(CAM, this.dist); C.lookAt(this.focus); C.translateX(Math.sin(t * 1.3) * s); C.translateY(Math.cos(t * 1.7) * s); C.rotateZ(Math.sin(t) * s * .008);
+      const s = this.fx.shake ** 1.6 * .8, t = performance.now() * .03; C.position.copy(this.focus).addScaledVector(CAM, this.dist);
+      if (this.fly > 0) { this.fly = Math.max(0, this.fly - dt / 2.4); const e = smooth(0, 1, this.fly), F = this.from; C.position.lerp(F.p, e); C.position.y += Math.sin(e * Math.PI) * 5; fov = lerp(fov, F.fov, e); C.lookAt(N.copy(this.focus).lerp(F.f, e)); } else C.lookAt(this.focus); C.translateX(Math.sin(t * 1.3) * s); C.translateY(Math.cos(t * 1.7) * s); C.rotateZ(Math.sin(t) * s * .008);
     }
     if (C.fov !== fov) { C.fov = fov; C.updateProjectionMatrix(); } C.updateMatrixWorld();
     V.copy(this.focus); V.y = 2; this.sky.set(this.sunT, V);

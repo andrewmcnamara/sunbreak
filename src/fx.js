@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rand, TAU, smooth } from './util.js';
+import { rand, TAU, box } from './util.js';
 import { heightAt } from './world.js';
 import { puffTexture } from './textures.js';
 
@@ -41,7 +41,7 @@ class Batch {
 }
 
 export class FX {
-  constructor(scene, sky) {
+  constructor(scene, sky, M) {
     this.scene = scene; this.sky = sky; this.shake = 0;
     this.su = { map: { value: puffTexture() }, sun: { value: new THREE.Color() }, amb: { value: new THREE.Color() }, sv: { value: new THREE.Vector3() } };
     this.smoke = new Batch(scene, new THREE.ShaderMaterial({ uniforms: this.su, defines: { LIFT: '.7' }, vertexShader: VS, transparent: true, depthWrite: false,
@@ -51,7 +51,7 @@ export class FX {
     this.glow = new Batch(scene, new THREE.ShaderMaterial({ defines: { LIFT: '.25' }, vertexShader: VS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       fragmentShader: 'varying vec2 vUv; varying vec4 vC; varying float vR; void main(){ float l=length(vUv-.5)*2.; float f=pow(max(0.,1.-l),2.); gl_FragColor=vec4(vC.rgb*vC.a*(f+pow(f,6.)*3.),1.); }' }));
     this.lights = Array.from({ length: 6 }, () => { const l = new THREE.PointLight(0xffffff, 0, 26, 1.8); l.userData = { p: 0, d: 8 }; scene.add(l); return l; });
-    this.makeTracks(); this.makeScorch(); this.makeMarkers();
+    this.makeTracks(); this.makeScorch(); this.makeMarkers(); this.makeDebris(M);
   }
   light(x, y, z, color, power, decay = 9, range = 26) {
     const l = this.lights.filter(q => q.visible).reduce((a, b) => (a.userData.p < b.userData.p ? a : b));
@@ -96,6 +96,25 @@ export class FX {
       vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
       fragmentShader: 'varying vec2 v; uniform float k; uniform vec3 c; void main(){ float l=length(v); float e=smoothstep(.9,.96,l); float f=smoothstep(k,k-.04,l)*.22; float s=step(.5,fract(atan(v.y,v.x)*3.82))*.6+.4; gl_FragColor=vec4(c*(e*s+f),1.); }' })); m.renderOrder = 2; m.userData.t = m.userData.life = 0; return m; });
   }
+  // --- wreckage and shell casings: solid pieces that tumble, bounce and cast shadows
+  makeDebris(M) {
+    const N = 220, m = this.dm = new THREE.InstancedMesh(box(1, .28, .7, .08), M.enemy, N); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; this.scene.add(m);
+    this.bits = []; this.dn = N; this.o3 = new THREE.Object3D(); this.dc = new THREE.Color(); for (let i = 0; i < N; i++) m.setColorAt(i, this.dc.set(0xffffff));
+  }
+  bit(o) { if (this.bits.length >= this.dn) this.bits.shift(); this.bits.push(Object.assign({ t: 0, rx: rand(TAU), ry: rand(TAU), rz: rand(TAU), wx: rand(-14, 14), wz: rand(-14, 14) }, o)); }
+  wreck(x, y, z, k) { for (let i = 0; i < 9 * k; i++) { const a = rand(TAU), v = rand(3, 11) * Math.sqrt(k), s = rand(.2, .62) * Math.sqrt(k); this.bit({ x, y, z, vx: Math.cos(a) * v, vy: rand(5, 14), vz: Math.sin(a) * v, sx: s, sy: s * rand(.5, 1.6), sz: s * rand(.5, 1.3), life: rand(4, 7), hot: i % 3 === 0 ? 1 : 0, c: rand(.7, 2) }); } }
+  casing(x, y, z, a) { this.bit({ x, y, z, vx: Math.cos(a) * rand(2, 4), vy: rand(3, 5), vz: Math.sin(a) * rand(2, 4), sx: .2, sy: .24, sz: .1, life: 2.2, hot: 0, c: 0 }); }
+  stepBits(dt) {
+    const L = this.bits, o = this.o3, m = this.dm;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const b = L[i]; b.t += dt; if (b.t > b.life) { L.splice(i, 1); continue; }
+      b.vy -= 24 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; const g = heightAt(b.x, b.z) + b.sx * .2;
+      if (b.y < g) { b.y = g; if (b.vy < -3 && b.sx > .3) this.dust(b.x, g, b.z, 0, 0, 1, .5, .25); b.vy = b.vy < -2 ? -b.vy * .36 : 0; b.vx *= .62; b.vz *= .62; b.wx *= .5; b.wz *= .5; }
+      b.rx += b.wx * dt; b.rz += b.wz * dt; if (b.hot && b.t < 1.1) { this.glow.put(b.x, b.y, b.z, b.sx * 2, 5, 1.6, .3, 1 - b.t / 1.1); if (Math.random() < dt * 26) this.smoke.add({ x: b.x, y: b.y, z: b.z, s0: .3, s1: 1.1, r: .12, g: .1, b: .1, a: .4, life: .8, rot: rand(TAU) }); }
+    }
+    L.forEach((b, i) => { const f = Math.min(1, (b.life - b.t) * 1.5); o.position.set(b.x, b.y, b.z); o.rotation.set(b.rx, b.ry, b.rz); o.scale.set(b.sx * f, b.sy * f, b.sz * f); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, b.c ? this.dc.setRGB(b.c, b.c, b.c) : this.dc.setRGB(7, 4.4, 1.4)); });
+    m.count = L.length; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
+  }
   /** Ground circle that fills up over `life` seconds, then vanishes. */
   marker(x, z, r, life, color = 0xff2a10, power = 3) { const m = this.mk.find(q => !q.visible); if (!m) return; m.visible = true; m.userData.t = 0; m.userData.life = life; m.material.uniforms.c.value.set(color).multiplyScalar(power); this.conform(m, x, z, r, .08); }
 
@@ -109,13 +128,13 @@ export class FX {
     this.scorch(x, z, 2.1 * k); this.light(x, y + 1.5, z, 0xff8a3a, 420 * k, 7, 34); this.shake = Math.min(1.4, this.shake + .24 * k);
   }
   begin(dt, time) {
-    this.tu.time.value = time; this.smoke.step(dt); this.glow.step(dt);
+    this.tu.time.value = time; this.smoke.step(dt); this.glow.step(dt); this.stepBits(dt);
     for (const l of this.lights) { l.userData.p *= Math.exp(-l.userData.d * dt); if (l.userData.p < .5) l.userData.p = 0; l.intensity = l.userData.p; }
     for (const m of this.sc) m.material.uniforms.heat.value *= Math.exp(-1.4 * dt);
     for (const m of this.mk) if (m.visible) { m.userData.t += dt; m.material.uniforms.k.value = m.userData.t / m.userData.life; if (m.userData.t > m.userData.life) m.visible = false; }
     this.shake = Math.max(0, this.shake - dt * 2.2 * (this.shake + .25));
   }
-  clear() { this.smoke.list.length = this.glow.list.length = 0; for (const m of [...this.sc, ...this.mk]) m.visible = false; this.tg.attributes.d.array.fill(-999); this.tg.attributes.d.needsUpdate = true; }
+  clear() { this.smoke.list.length = this.glow.list.length = this.bits.length = 0; for (const m of [...this.sc, ...this.mk]) m.visible = false; this.tg.attributes.d.array.fill(-999); this.tg.attributes.d.needsUpdate = true; }
   end(camera) {
     const s = this.sky; this.su.sun.value.copy(s.color).multiplyScalar(s.sun.intensity * .3); this.su.amb.value.copy(s.fog).multiplyScalar(.7); this.su.sv.value.copy(s.dir).transformDirection(camera.matrixWorldInverse);
     this.smoke.flush(); this.glow.flush();
